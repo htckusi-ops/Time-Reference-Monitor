@@ -1322,7 +1322,7 @@ def spectrum_html() -> str:
       <div style=\"height:14px;\"></div>
       <div class=\"row\">
         <label>ALSA device</label>
-        <input id="dev" value="{config.LTC_ALSA_DEVICE}" size="20"/>
+        <input id="dev" value="{config.LTC_ALSA_DEVICE}" size="20" readonly title="Set in config.py"/>
         <label>Duration</label>
         <select id=\"dur\">
 {_dur_opts}

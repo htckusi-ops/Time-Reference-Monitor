@@ -35,7 +35,7 @@ from network_mgr import (
     get_timezone, list_timezones, set_timezone,
     get_api_allowlist, set_api_allowlist, is_ip_allowed,
 )
-from config import LTC_ALSA_DEVICE
+from config import LTC_ALSA_DEVICE, SPECTRUM_DEFAULT_DEVICE
 
 def _utc_iso_ms() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -51,6 +51,7 @@ def create_app(
     spectrum=None,
     *,
     ltc_mon=None,
+    ltc_device: str = LTC_ALSA_DEVICE,
     ui_refresh_ms: int = 50,
     ui_api_poll_ms: int = 250,
     get_ptp_source: Callable = None,
@@ -68,6 +69,10 @@ def create_app(
     BASE_DIR = os.path.dirname(__file__)
     FONT_DIR_1 = os.path.join(BASE_DIR, "font")
     FONT_DIR_2 = os.path.join(BASE_DIR, "fonts")
+
+    # ALSA device strings are not plain names: plugins in them can write files or
+    # start programs. Only ever pass names from our own configuration to arecord.
+    allowed_audio_devices = {LTC_ALSA_DEVICE, SPECTRUM_DEFAULT_DEVICE, ltc_device}
 
     @app.before_request
     def _check_ip_access():
@@ -356,6 +361,8 @@ def create_app(
 
         if not device:
             return jsonify({"ok": False, "message": "Missing 'device'.", "ts_utc": _utc_iso_ms()}), 400
+        if device not in allowed_audio_devices:
+            return jsonify({"ok": False, "message": "Unknown audio device.", "ts_utc": _utc_iso_ms()}), 400
         if duration_s <= 0 or duration_s > spectrum.max_duration_s:
             return jsonify({"ok": False, "message": "Invalid 'duration_s'.", "ts_utc": _utc_iso_ms()}), 400
 
@@ -421,6 +428,8 @@ def create_app(
     @app.get("/api/ltc/level")
     def api_ltc_level():
         device = (request.args.get("device") or "").strip() or LTC_ALSA_DEVICE
+        if device not in allowed_audio_devices:
+            return jsonify({"ok": False, "message": "Unknown audio device."}), 400
         # Use background poller: one arecord per device, result cached.
         # Prevents thread exhaustion when arecord hangs in D-state.
         level = LtcLevelPoller.for_device(device).get()
