@@ -1334,9 +1334,9 @@ Liefert einen vollständigen Snapshot aller Zeitquellen und Metadaten. Wird vom 
 
 | Feld | Typ | Beschreibung |
 |------|-----|-------------|
-| `ptp_valid` | bool | PTP-Sync aktiv und innerhalb Stale-Threshold |
+| `ptp_valid` | bool | PTP wird empfangen (Port `SLAVE`, `UNCALIBRATED`, `MASTER` oder `PASSIVE`); `false` bei `LISTENING`: kein Grandmaster hörbar |
 | `port_state` | string | ptp4l Port-State: `SLAVE`, `MASTER`, `LISTENING`, `FAULTY`, `UNCALIBRATED`, `UNKNOWN` |
-| `gm_present` | bool | Grandmaster in Announce-Daten vorhanden |
+| `gm_present` | bool | Grandmaster in Announce-Daten vorhanden (`false` bei `LISTENING`, auch wenn `gm_identity` noch den letzten nennt) |
 | `offset_ns` | int\|null | `offsetFromMaster` in ns; positiv = Slave ist zu schnell |
 | `mean_path_delay_ns` | int\|null | Mittlere Pfad-Latenz in ns (Delay_Req/Resp-Messung) |
 | `ptp_time_utc_iso` | ISO-8601\|null | Berechnete Grandmaster-UTC-Zeit: `Systemclock − offsetFromMaster` |

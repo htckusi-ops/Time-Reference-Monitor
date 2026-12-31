@@ -109,9 +109,10 @@ def poll_ptp_real(domain: int, trace: bool = False) -> Tuple[PTPStatus, str]:
     ptp_valid = (
         offset_ns is not None
         and delay_ns is not None
-        and port_state in {"SLAVE", "UNCALIBRATED", "MASTER", "PASSIVE", "LISTENING"}
+        # LISTENING: no announce messages (any more). ptp4l then still reports the last offset and grandmaster.
+        and port_state in {"SLAVE", "UNCALIBRATED", "MASTER", "PASSIVE"}
     )
-    gm_present = bool(gm_identity)
+    gm_present = bool(gm_identity) and port_state != "LISTENING"
 
     # GM clock quality (only meaningful when GM is present)
     gm_priority1 = _parse_int(kv_pds.get("grandmasterpriority1"))
