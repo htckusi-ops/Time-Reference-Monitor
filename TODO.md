@@ -4,7 +4,7 @@
 
 Die folgenden Features wurden seit Erstellung dieses TODO-Dokuments implementiert und sind im aktuellen Codestand enthalten:
 
-- **PTP Domain Scanner** (`domain_scanner.py`): Settings-Seite > PTP Domain-Karte; tcpdump erfasst 500 PTP-Pakete, Python-PCAP-Parser extrahiert `domainNumber` (Byte 4 des PTP-Headers) ohne externe Abhängigkeiten; Domain zur Laufzeit wechseln ("Aktiv bis Reboot" / "Aktiv & Speichern"); Persistenz in `/var/lib/time-reference-monitor/ptp_domain` (überlagert `--domain`-CLI-Argument beim Start)
+- **PTP Domain Scanner** (`domain_scanner.py`): Settings-Seite > PTP-Empfang-Karte (zusammen mit Multicast/Unicast-Konfiguration, `ptp_config.py`); tcpdump erfasst 500 PTP-Pakete, Python-PCAP-Parser extrahiert `domainNumber` (Byte 4 des PTP-Headers) ohne externe Abhängigkeiten; Domain zur Laufzeit wechseln ("Aktiv bis Reboot" / "Aktiv & Speichern"); Persistenz in `/var/lib/time-reference-monitor/ptp_domain` (überlagert `--domain`-CLI-Argument beim Start)
 - **PTP Capture** (`tcpdump_mgr.py`, `/tcpdump`): Live-Terminal mit farblicher Hervorhebung nach Nachrichtentyp, Ring-Buffer 500 Zeilen, PCAP-Download für Wireshark; erfasst UDP 319/320 + EtherType 0x88F7 (L2 PTP)
 - **LTC Spektrum** (`spectrum.py`, `/spectrum`): On-Demand-WAV-Aufnahme via `arecord` + FFT-Spektrogramm via `sox`, PNG- und WAV-Download; läuft vollständig in `/dev/shm` (keine SD-Karten-Schreibzugriffe)
 - **Screen Clock** (`/ltc-clock`): Vollbild-Uhr, Zeitquelle wählbar (LTC/PTP/Local), Schriftgrösse/Farbe/Breite konfigurierbar und im Browser-Localstorage persistent; Close-Button für Kiosk-Betrieb
@@ -126,3 +126,33 @@ Alle anderen IP-Adressen (Remote-Geräte) benötigen eine Authentifizierung.
 
 Bewusste Entscheidung: Auth direkt in Flask, kein zusätzlicher Reverse-Proxy.
 Weniger Abhängigkeiten, einfacheres Deployment auf dem Pi.
+
+---
+
+## Idee: Zweite Netzwerkkarte (USB) nur für Web und NTP (2026-11-29, Idee, nicht umgesetzt)
+
+**Ziel:** Die Netzwerkkarte mit PTP-Unterstützung (Hardware-Timestamping; das Raspberry-Entwicklerboard hat sie) liegt allein im PTP-Netz.
+Eine zweite Karte (USB) ist ausschliesslich für Webzugang (Weboberfläche, API) und NTP zuständig.
+
+**Sicherheitsregel (zwingend):** Die beiden Netze sind vollständig voneinander getrennt. Wir bauen keine netzwerkübergreifende
+Lücke ein: kein IP-Forwarding, keine Bridge, kein Routing zwischen den Karten, kein NAT. Dienste binden nur an die
+Adresse ihrer eigenen Karte (Weboberfläche und API nicht auf der PTP-Karte, PTP nicht auf der Web-Karte). Firewall mit
+Standard «verwerfen», `net.ipv4.ip_forward=0` (und IPv6) fest, kein Standard-Gateway auf der PTP-Karte. Zu prüfen: Ein Dienst,
+der beide Netze kennt (Monitor misst PTP und zeigt es per Web), bleibt ein einzelner Prozess, aber ohne Weiterleitung.
+
+**Ohne zweite Karte:** Ist keine zweite Karte konfiguriert, läuft alles wie bisher über die eine Schnittstelle (`eth0`).
+
+**Umsetzungspunkte:**
+- [ ] Konfiguration «zweite Schnittstelle» (Name, Adresse/DHCP, Rolle Web+NTP) in `network_mgr.py` und Settings-Karte; ohne Eintrag unverändertes Verhalten
+- [ ] Zuordnung der Dienste zu Schnittstellen: PTP (`ptp4l`, Monitor) nur PTP-Karte; Flask und NTP-Abfrage nur Web-Karte
+- [ ] Routing-Tabellen und Sperren so, dass kein Weg zwischen den Netzen entsteht; Test mit `ip route`, `sysctl`, nftables-Regeln
+- [ ] Prüfung am Gerät: von Web-Netz kein Zugriff auf PTP-Netz und umgekehrt (Scan beider Richtungen)
+- [ ] Dokumentation (Anleitung, Sicherheitsabschnitt) und Hinweis zur USB-Karte (Treiber, stabiler Name per udev)
+
+## Idee: Bildschirm zusätzlich als NDI senden (2026-11-29, zum Andenken)
+
+Die Anzeige läuft schon in 1920x1080. Sie könnte zusätzlich als NDI-Quelle gesendet werden. Das passt zum Projekt transdings
+(NDI als Eingang der Kreuzschiene) und erlaubt, die Anzeige auf einem Videoschirm zu zeigen, ohne HDMI nach SDI oder NDI zu wandeln.
+- [ ] Machbarkeit klären: Bildabgriff des Kiosk-Browsers (Screen-Capture, Framebuffer oder Headless-Rendering) und NDI-Ausgabe auf dem Pi (Last, Lizenz des NDI-SDK, Bildrate)
+- [ ] Vorsicht mit dem Netz: NDI läuft im Web-Netz (zweite Karte), nie im PTP-Netz; ohne zweite Karte nur nach Abwägung der Last auf der einzigen Schnittstelle
+- [ ] Ziel in transdings als NDI-Quelle der Kreuzschiene eintragen
