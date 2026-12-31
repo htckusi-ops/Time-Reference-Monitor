@@ -160,6 +160,10 @@ def set_ntp_server(server: str) -> Tuple[bool, str]:
     Persists the server name to _NTP_PERSIST_PATH so update.sh can re-apply
     it after pulling a new chrony.conf from the repository.
     """
+    # One host name or IP address: line breaks or spaces would add chrony directives.
+    if not re.fullmatch(r"[A-Za-z0-9:][A-Za-z0-9.:_-]{0,252}", server):
+        return False, "Ungültiger Servername (Hostname oder IP-Adresse)."
+
     # Read current chrony.conf
     try:
         with open(_CHRONY_CONF) as f:
@@ -262,6 +266,8 @@ def list_timezones() -> list:
 
 
 def set_timezone(tz: str) -> Tuple[bool, str]:
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+/-]{0,63}", tz):
+        return False, "Ungültige Zeitzone."
     r = _sudo("timedatectl", "set-timezone", tz, timeout=10)
     if r.returncode != 0:
         return False, f"Timezone konnte nicht gesetzt werden: {(r.stderr or r.stdout).strip()}"

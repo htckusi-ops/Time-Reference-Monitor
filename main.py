@@ -17,6 +17,9 @@ from sources_ltc import LTCMonitor
 from mock_sim import MockParams, MockPTP, MockNTPParams, MockNTP
 from status_bus import StatusBus
 from webapp import create_app
+from auth import DATA_DIR, AuthStore
+from https_server import HttpsServer
+from tls_mgr import TlsManager
 from spectrum import SpectrumManager
 from ptp_config import PtpConfigStore
 
@@ -40,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--http", action="store_true", help="Enable HTTP server with UI and /api/status")
     ap.add_argument("--http-host", default="0.0.0.0")
     ap.add_argument("--http-port", type=int, default=8088)
+    ap.add_argument("--https-port", type=int, default=8443, help="HTTPS port for the login (0 = off)")
+    ap.add_argument("--data-dir", default=DATA_DIR, help="Directory for login and certificate data")
 
     ap.add_argument("--ui-refresh-ms", type=int, default=config.DEFAULT_UI_REFRESH_MS, help="UI clock refresh interval (ms)")
     ap.add_argument("--ui-api-poll-ms", type=int, default=config.DEFAULT_UI_API_POLL_MS, help="UI API polling interval (ms) for /api/status")
@@ -321,6 +326,14 @@ def main() -> None:
     )
 
     if args.http:
+        tls = None
+        if int(args.https_port):
+            tls = TlsManager(args.data_dir)
+            try:
+                tls.load()
+            except Exception as exc:  # noqa: BLE001
+                print(f"HTTPS not available: {exc}", flush=True)
+                tls = None
         app = create_app(
             bus,
             meta_provider,
@@ -339,7 +352,19 @@ def main() -> None:
             get_ntp_source=get_ntp_source,
             set_ntp_source=set_ntp_source,
             ntp_mock_presets=NTP_MOCK_PRESETS,
+            auth=AuthStore(args.data_dir),
+            tls=tls,
+            system_changes=(args.source == "real"),
         )
+        if tls is not None:
+            try:
+                server = HttpsServer(args.http_host, int(args.https_port), app, tls)
+                threading.Thread(target=server.serve_forever, daemon=True, name="https").start()
+                app.config["TRM_HTTPS_PORT"] = server.port
+                print(f"HTTPS on port {server.port} ({tls.source} certificate)", flush=True)
+            except (OSError, SystemExit) as exc:
+                # The display must keep running without HTTPS; only the login is unavailable.
+                print(f"HTTPS not available: {exc}", flush=True)
         app.run(host=args.http_host, port=int(args.http_port), threaded=True)
     else:
         while True:

@@ -205,3 +205,12 @@ PTP-Empfang (Einstellungen > PTP-Empfang)
 - Voraussetzungen fuer den Lock: gleiche Domain wie der Grandmaster, der Grandmaster
   beantwortet Delay-Requests, im Unicast-Betrieb nimmt er Unicast-Anfragen an.
 - Port-Status UNCALIBRATED ist im Monitor-Modus normal (nur messen, nicht stellen).
+
+Anmeldung und HTTPS
+-------------------
+Die Anzeige, der Standort und die Offset-Grafik sind ohne Anmeldung offen, auch ueber http://<host>:8088.
+Systemeinstellungen, tcpdump und Neustart brauchen eine Anmeldung ueber https://<host>:8443.
+Am Geraet selbst ist keine Anmeldung noetig (abschaltbar unter Einstellungen > Anmeldung).
+Passwort setzen, auf dem Geraet in /opt/time-reference-monitor:
+  sudo -u ptp venv/bin/python3 auth.py set-password
+Eigenes Zertifikat (PEM) hochladen: Einstellungen > HTTPS-Zertifikat.

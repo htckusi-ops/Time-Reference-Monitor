@@ -107,6 +107,7 @@ def ui_html() -> str:
     .tzBadge{{font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:.02em; line-height:1.2;}}
     .tzBadge.active{{color:#60a5fa;}}
   </style>
+  <script src="/trm.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1307,6 +1308,7 @@ def spectrum_html() -> str:
   font-family: var(--mono);
 }}
   </style>
+  <script src="/trm.js"></script>
 </head>
 <body>
   <div class=\"wrap\">

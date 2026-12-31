@@ -63,7 +63,7 @@ install_packages() {
         xorg openbox unclutter curl \
         chromium \
         openssh-server \
-        ethtool
+        ethtool openssl
 
     info "Enabling SSH server…"
     systemctl enable ssh
@@ -380,7 +380,9 @@ info "  1. Check /etc/asound.conf – set the correct hw:X,0 for your LTC card"
 info "  2. Review /etc/systemd/system/time-reference-monitor.service"
 info "     – set --iface (default: eth0) and --domain to match your PTP setup"
 info "     – adjust --ltc-fps if needed (default: 25)"
-info "  3. Reboot: sudo reboot"
+info "  3. Set the settings password (no default password):"
+info "     sudo -u ${APP_USER} ${INSTALL_DIR}/venv/bin/python3 ${INSTALL_DIR}/auth.py set-password"
+info "  4. Reboot: sudo reboot"
 info ""
 info "Log monitoring:"
 info "  journalctl -fu time-reference-monitor"

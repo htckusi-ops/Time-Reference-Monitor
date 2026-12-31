@@ -292,8 +292,12 @@ Echtzeit-Erfassung und Analyse von PTP-Paketen direkt im Browser:
 
 Die Einstellungsseite bündelt alle Konfigurationsoptionen, die zur Laufzeit geändert werden können:
 
+Ohne Anmeldung offen sind **Gerät / Standort** und **Offset-Grafik**, alle anderen Karten brauchen eine Anmeldung (siehe [Anmeldung und HTTPS](#anmeldung-und-https)).
+
 | Karte | Funktion |
 |-------|----------|
+| **Anmeldung** | Passwort ändern, Localhost-Ausnahme ein-/ausschalten |
+| **HTTPS-Zertifikat** | Eigenes Zertifikat (PEM) hochladen oder das selbst signierte verwenden |
 | **Gerät / Standort** | Freitext-Bezeichnung des Geräts (erscheint im Dashboard) |
 | **PTP-Empfang** | Multicast/Unicast, Domain, Master-IP, Intervalle und Timestamping einstellen; Domain-Scan (siehe unten) |
 | **Netzwerk** | DHCP / statische IP, Subnetzmaske, Gateway, DNS |
@@ -692,7 +696,9 @@ sudo systemctl restart time-reference-monitor
 | `--domain` | `0` | Start-Domain; danach gilt die Einstellung unter `Einstellungen > PTP-Empfang` (`/var/lib/time-reference-monitor/ptp_config.json`) |
 | `--poll` | `0.25` s | PTP-Abfrageintervall |
 | `--http-host` | `0.0.0.0` | von allen Interfaces erreichbar |
-| `--http-port` | `8088` | |
+| `--http-port` | `8088` | Anzeige und allgemeine Einstellungen |
+| `--https-port` | `8443` | Zusätzlich mit Anmeldung; `0` schaltet HTTPS (und damit die Anmeldung) ab |
+| `--data-dir` | `/var/lib/time-reference-monitor` | Ablage für Login (`auth.json`) und Zertifikate (`tls/`) |
 | `--ltc` | aktiviert | LTC deaktivieren: Zeile entfernen |
 | `--ltc-device` | `dsnoop_ltc` | ALSA-Gerät (aus asound.conf) |
 | `--ltc-fps` | `25` | **anpassen** bei 29.97/30 fps LTC |
@@ -1153,6 +1159,35 @@ Die Zeitanzeige verwendet die gleiche Schriftart wie das Haupt-Dashboard — ein
 
 Über die Menüleiste (ausgeblendet im Kiosk, sichtbar bei Hover) sind Farbe, Schrift, Breite und Skalierung einstellbar. Der **RELOAD**-Button lädt die Seite neu (z.B. nach Netzwerkausfall). Mit **Menus** wird die Menüleiste dauerhaft aus-/eingeblendet.
 
+### Anmeldung und HTTPS
+
+| Zugang | Anzeige, Standort, Offset-Grafik | Systemeinstellungen, tcpdump, Neustart |
+|--------|:---:|:---:|
+| `http://<host>:8088` | ja | nein, führt zur Anmeldung über HTTPS |
+| `https://<host>:8443` | ja | ja, nach Anmeldung |
+| `http://localhost:8088` am Gerät (Kiosk) | ja | ja, ohne Anmeldung (abschaltbar) |
+
+**Passwort setzen:** Es gibt kein Standardpasswort. Bis eines gesetzt ist, sind die Systemeinstellungen im Netz gesperrt. Auf dem Gerät (mindestens 10 Zeichen, gespeichert wird nur ein scrypt-Hash):
+
+```bash
+cd /opt/time-reference-monitor
+sudo -u ptp venv/bin/python3 auth.py set-password      # setzen oder vergessenes Passwort ersetzen
+sudo -u ptp venv/bin/python3 auth.py local-login-on    # auch am Gerät eine Anmeldung verlangen
+sudo -u ptp venv/bin/python3 auth.py local-login-off   # am Gerät wieder ohne Anmeldung
+```
+
+Eine Sitzung endet nach 30 Minuten ohne Aktivität, spätestens nach 12 Stunden, bei einem Passwortwechsel und beim Neustart des Dienstes. Nach 5 Fehlversuchen ist die Absender-IP 15 Minuten gesperrt.
+
+**Localhost-Ausnahme:** Sie gilt nur, wenn die Verbindung wirklich vom Gerät selbst kommt, die Adresse `localhost`, `127.0.0.1` oder `[::1]` lautet und kein Proxy dazwischen liegt. Wer am Gerät eine Tastatur anschliesst oder einen SSH-Tunnel öffnet, gilt als lokal. Hinter einem Reverse Proxy auf demselben Gerät die Ausnahme ausschalten.
+
+**Zertifikat:** Beim ersten Start entsteht ein selbst signiertes Zertifikat, der Browser zeigt dafür eine Warnung. Ein eigenes Zertifikat wird unter `Einstellungen > HTTPS-Zertifikat` hochgeladen: Zertifikat mit Kette (Serverzertifikat zuoberst) und privater Schlüssel, beide im PEM-Format, der Schlüssel ohne Passwort. Es wird vor dem Aktivieren geprüft und gilt sofort. Der Schlüssel ist danach nicht mehr abrufbar. Aus einer PFX-Datei:
+
+```bash
+openssl pkcs12 -in server.pfx -clcerts -nokeys -out server.crt
+openssl pkcs12 -in server.pfx -cacerts -nokeys >> server.crt
+openssl pkcs12 -in server.pfx -nocerts -nodes -out server.key
+```
+
 ### Reboot / Shutdown im Kiosk
 
 Im Haupt-Dashboard sind zwei Buttons **REBOOT** und **SHUTDOWN** vorhanden (rot hervorgehoben). Beide zeigen einen Browser-Bestätigungsdialog bevor der Befehl ausgeführt wird.
@@ -1163,7 +1198,28 @@ Voraussetzung: Die sudoers-Regel aus `setup.sh` muss installiert sein (`/etc/sud
 
 ## API-Referenz
 
-Alle Endpunkte sind über HTTP auf Port 8088 erreichbar. Alle Antworten sind JSON (`Content-Type: application/json`). Schreibende Endpunkte (POST) erwarten `Content-Type: application/json` im Request-Body.
+Alle Endpunkte sind über HTTP auf Port 8088 und HTTPS auf Port 8443 erreichbar. Alle Antworten sind JSON (`Content-Type: application/json`).
+
+**Ohne Anmeldung:** `/api/status`, `/api/events`, `/api/domain/current`, `/api/ltc/*`, `/api/spectrum/*`, `/api/settings/location`, `/api/reset-summaries`, `/api/auth/status|login|logout`. Alle anderen Endpunkte antworten ohne Anmeldung mit HTTP 401 und `"login_required": true`; am Gerät selbst gilt die [Localhost-Ausnahme](#anmeldung-und-https).
+
+**Schreibende Endpunkte (POST)** verlangen immer den Header `X-TRM-Request: 1` und, falls ein Body mitkommt, ein JSON-Objekt mit `Content-Type: application/json`. Das hält fremde Webseiten ab. Beispiel am Gerät:
+
+```bash
+curl -X POST -H 'X-TRM-Request: 1' http://localhost:8088/api/pause
+```
+
+| Methode | Endpunkt | Body | Beschreibung |
+|---------|---------|------|-------------|
+| GET | `/api/auth/status` | — | Anmeldestatus, HTTPS-Port |
+| POST | `/api/auth/login` | `{"password":"…"}` | Nur über HTTPS; setzt das Sitzungs-Cookie |
+| POST | `/api/auth/logout` | — | Sitzung beenden |
+| POST | `/api/auth/password` | `{"current":"…","new":"…"}` | Passwort ändern |
+| POST | `/api/auth/local-exempt` | `{"current":"…","enabled":true}` | Localhost-Ausnahme |
+| GET | `/api/tls` | — | Angaben zum aktiven Zertifikat |
+| POST | `/api/tls/certificate` | `{"certificate":"PEM","key":"PEM"}` | Eigenes Zertifikat prüfen und aktivieren |
+| POST | `/api/tls/self-signed` | — | Selbst signiertes Zertifikat verwenden |
+
+Im Mock-Modus (`--source mock`) werden Netzwerk, NTP, Zeitzone, WLAN, tcpdump und Neustart nicht ausgeführt (HTTP 409).
 
 ### `GET /api/status` — Haupt-Monitoringendpunkt
 
@@ -1468,7 +1524,7 @@ Alle Schreiboperationen (`POST`) rufen `nmcli`, `timedatectl` bzw. `tee` über `
 | POST | `/api/tcpdump/stop` | Stoppt tcpdump |
 | GET | `/api/tcpdump/lines?since=<seq>` | Live-Ausgabe-Zeilen |
 | GET | `/api/tcpdump/download` | PCAP-Datei als Binary-Download |
-| POST | `/api/spectrum/generate` | `{"device":"dsnoop_ltc","duration_s":5}` — startet Spektrum-Aufnahme |
+| POST | `/api/spectrum/generate` | `{"device":"ltc_left_mono","duration_s":5}` (nur das konfigurierte Audiogerät) — startet Spektrum-Aufnahme |
 | GET | `/api/spectrum/status` | `{"state":"done","has_image":true,"has_audio":true}` |
 | GET | `/api/spectrum/image` | PNG-Bild als Binary |
 | GET | `/api/spectrum/audio` | WAV-Datei als Binary |

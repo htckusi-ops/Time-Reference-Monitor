@@ -66,6 +66,7 @@ _HTML = """<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>PTP Capture – Time Reference Monitor</title>
   <style>{css}</style>
+  <script src="/trm.js"></script>
 </head>
 <body>
 <div class="wrap">

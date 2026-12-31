@@ -284,6 +284,8 @@ ${APP_USER} ALL=(ALL) NOPASSWD: /usr/bin/tcpdump
 ${APP_USER} ALL=(ALL) NOPASSWD: /usr/sbin/tcpdump
 ${APP_USER} ALL=(ALL) NOPASSWD: /usr/bin/killall
 ${APP_USER} ALL=(ALL) NOPASSWD: /usr/bin/timedatectl set-timezone *
+${APP_USER} ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/linuxptp/ptp4l.conf
+${APP_USER} ALL=(ALL) NOPASSWD: /bin/systemctl restart ptp4l@${PTP_IFACE_CUR}.service
 SUDOEOF
 chmod 440 /etc/sudoers.d/time-reference-monitor
 
@@ -305,6 +307,9 @@ if dpkg-query -W -f='${Status}' wireplumber 2>/dev/null | grep -q "install ok in
     fi
 fi
 
+# ── openssl creates and checks the HTTPS certificate ─────────────────────────
+command -v openssl >/dev/null || apt-get install -y openssl || warn "openssl fehlt – HTTPS und Login nicht verfügbar."
+
 # ── 11. Restart services ───────────────────────────────────────────────────────
 info "Restarting time-reference-monitor…"
 systemctl restart time-reference-monitor.service
@@ -318,6 +323,10 @@ fi
 
 echo
 info "=== Update complete ==="
+if [ ! -f /var/lib/time-reference-monitor/auth.json ]; then
+    warn "Noch kein Passwort gesetzt – Systemeinstellungen sind im Netz gesperrt. Setzen mit:"
+    warn "  sudo -u ${APP_USER} ${INSTALL_DIR}/venv/bin/python3 ${INSTALL_DIR}/auth.py set-password"
+fi
 info "Monitor service restarted. Check logs:"
 info "  journalctl -fu time-reference-monitor"
 info "  journalctl -fu chromium-kiosk"

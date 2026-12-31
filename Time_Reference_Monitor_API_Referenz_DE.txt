@@ -69,3 +69,10 @@ Felder: mode (multicast|unicast), domain (0-127), master_ip (Unicast), delay_mec
 time_stamping (auto|software|hardware), log_announce_interval, log_sync_interval,
 log_min_delay_req_interval, announce_receipt_timeout, unicast_req_duration, log_query_interval.
 POST /api/domain/apply  {"domain": N} setzt nur die Domain (wie /api/ptp-config).
+
+Anmeldung und HTTPS
+-------------------
+Anzeige-Endpunkte sind offen, Systemeinstellungen brauchen eine Anmeldung ueber HTTPS (Port 8443).
+Ohne Anmeldung: HTTP 401 mit "login_required": true. Am Geraet selbst (localhost) ohne Anmeldung, abschaltbar.
+Jeder POST braucht den Header "X-TRM-Request: 1", ein Body muss ein JSON-Objekt sein.
+POST /api/auth/login {"password": "..."} nur ueber HTTPS. Liste der Endpunkte: README, Abschnitt API-Referenz.

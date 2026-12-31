@@ -74,6 +74,13 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .domain-num { font-size: 14px; min-width: 80px; }
 .domain-cnt { font-size: 12px; color: var(--muted); min-width: 70px; }
 .domain-row .btn { padding: 6px 12px; font-size: 12px; }
+.locked [data-protected] { display: none; }
+.auth-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.auth-bar p { margin: 0; font-size: 13px; line-height: 1.5; flex: 1 1 260px; }
+.auth-bar a.btn { text-decoration: none; }
+.btn { min-height: 44px; }
+.field input[type=file] { font-size: 12px; }
+.current { overflow-wrap: anywhere; }
 .scan-progress { font-size: 12px; color: var(--muted); }
 .scan-bar-wrap { height: 4px; background: rgba(255,255,255,0.08); border-radius: 4px;
                  margin: 8px 0 12px; overflow: hidden; }
@@ -88,12 +95,20 @@ _HTML = """<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Settings – Time Reference Monitor</title>
   <style>{css}</style>
+  <script src="/trm.js"></script>
 </head>
-<body>
+<body class="locked">
 <div class="wrap">
   <a class="back" href="/">&#8592; Zurück zum Monitor</a>
   <h1>Settings</h1>
   <p class="sub">PTP-Empfang · Netzwerk · NTP · WiFi</p>
+
+  <!-- ── Anmeldestatus ── -->
+  <div class="card auth-bar">
+    <p id="authText" role="status">Lade…</p>
+    <a class="btn btn-primary" id="btnToLogin" href="/login" style="display:none">Anmelden</a>
+    <button class="btn" id="btnLogout" style="display:none">Abmelden</button>
+  </div>
 
   <!-- ── Gerät / Standort ── -->
   <div class="card">
@@ -113,7 +128,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── PTP-Empfang ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>PTP-Empfang</h2>
     <div class="current" id="ptpCfgCurrent">Lade…</div>
 
@@ -228,7 +243,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── Network ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>Netzwerk (eth0)</h2>
     <div class="current" id="currentNet">Lade…</div>
 
@@ -272,7 +287,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── NTP Server + Timezone ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>NTP-Server (chrony)</h2>
     <div class="field">
       <label>NTP-Server</label>
@@ -304,7 +319,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── WiFi ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>WiFi</h2>
     <div class="toggle-row">
       <label class="toggle">
@@ -322,7 +337,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── API-Zugriff ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>API-Zugriff</h2>
     <p class="hint" style="margin-bottom:14px;">
       Welche IP-Adressen oder Subnetze dürfen auf das Web-Interface und die API zugreifen?<br>
@@ -345,7 +360,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── NTP-Simulation ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>NTP-Simulation</h2>
     <div class="current" id="ntpSrcCurrent">Lade…</div>
 
@@ -416,7 +431,7 @@ _HTML = """<!doctype html>
   </div>
 
   <!-- ── PTP-Quelle / Simulation ── -->
-  <div class="card">
+  <div class="card" data-protected>
     <h2>PTP-Quelle / Test-Simulation</h2>
     <div class="current" id="ptpSrcCurrent">Lade…</div>
 
@@ -515,6 +530,56 @@ _HTML = """<!doctype html>
     </div>
     <button class="btn btn-primary" id="btnSaveChart">Speichern</button>
     <div class="msg" id="msgChart"></div>
+  </div>
+
+  <!-- ── Anmeldung ── -->
+  <div class="card" data-protected>
+    <h2>Anmeldung</h2>
+    <div class="field">
+      <label for="authCurrent">Aktuelles Passwort (für beide Änderungen nötig)</label>
+      <input id="authCurrent" type="password" autocomplete="current-password" maxlength="256"/>
+    </div>
+    <div class="row-fields">
+      <div class="field">
+        <label for="authNew">Neues Passwort (mindestens 10 Zeichen)</label>
+        <input id="authNew" type="password" autocomplete="new-password" maxlength="256"/>
+      </div>
+      <div class="field">
+        <label for="authNew2">Wiederholen</label>
+        <input id="authNew2" type="password" autocomplete="new-password" maxlength="256"/>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btnSavePassword">Passwort ändern</button>
+    <div class="hr"></div>
+    <div class="toggle-row">
+      <label class="toggle">
+        <input type="checkbox" id="localExempt" aria-label="Am Gerät selbst kein Login nötig"/>
+        <span class="slider"></span>
+      </label>
+      <span>Am Gerät selbst (localhost) kein Login nötig</span>
+    </div>
+    <div class="msg" id="msgAuth"></div>
+    <p class="hint">Wer am Gerät eine Tastatur anschliesst oder sich per SSH anmeldet, gilt als lokal.</p>
+  </div>
+
+  <!-- ── HTTPS-Zertifikat ── -->
+  <div class="card" data-protected>
+    <h2>HTTPS-Zertifikat</h2>
+    <div class="current" id="tlsCurrent">Lade…</div>
+    <div class="warn-box" id="tlsWarn" style="display:none;margin:0 0 14px"></div>
+    <div class="field">
+      <label for="tlsCert">Zertifikat (PEM, Serverzertifikat zuoberst, danach Zwischenzertifikate)</label>
+      <input id="tlsCert" type="file" accept=".pem,.crt,.cer"/>
+    </div>
+    <div class="field">
+      <label for="tlsKey">Privater Schlüssel (PEM, ohne Passwort)</label>
+      <input id="tlsKey" type="file" accept=".pem,.key"/>
+    </div>
+    <button class="btn btn-primary" id="btnTlsUpload">Hochladen und aktivieren</button>
+    <button class="btn" id="btnTlsSelf">Selbst signiertes verwenden</button>
+    <div class="msg" id="msgTls"></div>
+    <p class="hint">Der Schlüssel wird nur auf dem Gerät gespeichert und nie wieder angezeigt.
+    Die Anzeige bleibt zusätzlich über HTTP erreichbar.</p>
   </div>
 </div>
 
@@ -1091,8 +1156,118 @@ _HTML = """<!doctype html>
     showMsg('msgChart', true, 'Gespeichert.');
   }});
 
+  // ── Anmeldung ────────────────────────────────────────────────────────────
+  async function post(url, body) {{
+    const r = await fetch(url, {{
+      method: 'POST', headers: {{'Content-Type':'application/json'}}, body: JSON.stringify(body),
+    }});
+    return r.json();
+  }}
+
+  async function loadAuth() {{
+    let s;
+    try {{
+      s = await (await fetch('/api/auth/status', {{cache:'no-store'}})).json();
+    }} catch(e) {{
+      $('authText').textContent = 'Anmeldestatus nicht verfügbar: ' + e.message;
+      return false;
+    }}
+    document.body.classList.toggle('locked', !s.authorized);
+    $('btnLogout').style.display = s.via === 'session' ? '' : 'none';
+    $('btnToLogin').style.display = 'none';
+    if (s.via === 'session') $('authText').textContent = 'Angemeldet. Alle Einstellungen sind offen.';
+    else if (s.via === 'local') $('authText').textContent = 'Lokaler Zugriff am Gerät: alle Einstellungen ohne Login offen.';
+    else if (!s.password_set) $('authText').textContent = 'Systemeinstellungen gesperrt. Es ist noch kein Passwort gesetzt (am Gerät: auth.py set-password).';
+    else if (!s.https_port && !s.secure) $('authText').textContent = 'Systemeinstellungen gesperrt. HTTPS ist nicht aktiv, darum ist keine Anmeldung möglich.';
+    else {{
+      $('authText').textContent = 'Netzwerk, NTP, PTP und weitere Systemeinstellungen brauchen eine Anmeldung (über HTTPS).';
+      $('btnToLogin').href = s.login_url;
+      $('btnToLogin').style.display = '';
+    }}
+    $('localExempt').checked = !!s.local_exempt;
+    return s.authorized;
+  }}
+
+  $('btnLogout').addEventListener('click', async () => {{
+    await post('/api/auth/logout', {{}});
+    window.location.reload();
+  }});
+
+  $('btnSavePassword').addEventListener('click', async () => {{
+    if ($('authNew').value !== $('authNew2').value) {{
+      showMsg('msgAuth', false, 'Die neuen Passwörter stimmen nicht überein.');
+      return;
+    }}
+    try {{
+      const d = await post('/api/auth/password', {{current: $('authCurrent').value, 'new': $('authNew').value}});
+      showMsg('msgAuth', d.ok, d.message);
+      if (d.ok) ['authCurrent','authNew','authNew2'].forEach(id => {{ $(id).value = ''; }});
+    }} catch(e) {{ showMsg('msgAuth', false, 'Fehler: ' + e.message); }}
+  }});
+
+  $('localExempt').addEventListener('change', async () => {{
+    const enabled = $('localExempt').checked;
+    try {{
+      const d = await post('/api/auth/local-exempt', {{current: $('authCurrent').value, enabled}});
+      if (d.ok) {{ $('authCurrent').value = ''; await loadAuth(); }}
+      else $('localExempt').checked = !enabled;
+      showMsg('msgAuth', d.ok, d.message);
+    }} catch(e) {{
+      $('localExempt').checked = !enabled;
+      showMsg('msgAuth', false, 'Fehler: ' + e.message);
+    }}
+  }});
+
+  // ── HTTPS-Zertifikat ─────────────────────────────────────────────────────
+  async function loadTls() {{
+    try {{
+      const d = await (await fetch('/api/tls', {{cache:'no-store'}})).json();
+      if (!d.ok || d.error) {{ $('tlsCurrent').textContent = d.message || d.error; return; }}
+      const until = new Date(d.not_after).toLocaleDateString('de-CH');
+      $('tlsCurrent').textContent = (d.source === 'custom' ? 'Eigenes Zertifikat' : 'Selbst signiert (Browser zeigt eine Warnung)')
+        + ' · Port ' + d.port + ' · gültig bis ' + until + ' · ' + d.subject
+        + ' · Aussteller: ' + d.issuer + (d.names ? ' · Namen: ' + d.names : '') + ' · SHA-256: ' + d.fingerprint;
+      const days = Math.floor(d.expires_in_s / 86400);
+      const warn = d.warning || (days < 0 ? 'Das Zertifikat ist abgelaufen.'
+        : days < 30 ? 'Das Zertifikat läuft in ' + days + ' Tagen ab.'
+        : d.starts_in_s > 0 ? 'Das Zertifikat ist noch nicht gültig.' : '');
+      $('tlsWarn').textContent = warn;
+      $('tlsWarn').style.display = warn ? 'block' : 'none';
+    }} catch(e) {{
+      $('tlsCurrent').textContent = 'Fehler beim Laden.';
+    }}
+  }}
+
+  $('btnTlsUpload').addEventListener('click', async () => {{
+    const cert = $('tlsCert').files[0], key = $('tlsKey').files[0];
+    if (!cert || !key) {{ showMsg('msgTls', false, 'Bitte Zertifikat und Schlüssel auswählen.'); return; }}
+    if (cert.size + key.size > 200000) {{ showMsg('msgTls', false, 'Die Dateien sind zu gross.'); return; }}
+    $('btnTlsUpload').disabled = true;
+    try {{
+      const d = await post('/api/tls/certificate', {{certificate: await cert.text(), key: await key.text()}});
+      showMsg('msgTls', d.ok, d.message);
+      if (d.ok) {{ $('tlsCert').value = ''; $('tlsKey').value = ''; loadTls(); }}
+    }} catch(e) {{
+      showMsg('msgTls', false, 'Fehler: ' + e.message);
+    }} finally {{
+      $('btnTlsUpload').disabled = false;
+    }}
+  }});
+
+  $('btnTlsSelf').addEventListener('click', async () => {{
+    if (!confirm('Eigenes Zertifikat entfernen und das selbst signierte verwenden?')) return;
+    try {{
+      const d = await post('/api/tls/self-signed', {{}});
+      showMsg('msgTls', d.ok, d.message);
+      loadTls();
+    }} catch(e) {{ showMsg('msgTls', false, 'Fehler: ' + e.message); }}
+  }});
+
   // ── init ─────────────────────────────────────────────────────────────────
   loadLocation();
+  loadChartSettings();
+  if (!await loadAuth()) return;
+  loadTls();
   loadNet();
   loadNtp();
   loadTimezone();
@@ -1101,7 +1276,6 @@ _HTML = """<!doctype html>
   loadNtpSource();
   loadPtpConfig();
   loadApiAccess();
-  loadChartSettings();
 }})();
 </script>
 </body>

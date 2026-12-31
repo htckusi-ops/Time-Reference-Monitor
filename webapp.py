@@ -35,11 +35,19 @@ from network_mgr import (
     get_timezone, list_timezones, set_timezone,
     get_api_allowlist, set_api_allowlist, is_ip_allowed,
 )
+import web_security
+from auth import AuthStore
+from ptp_config import _IFACE_RE
 from config import LTC_ALSA_DEVICE, SPECTRUM_DEFAULT_DEVICE
 
 def _utc_iso_ms() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
+
+SYSTEM_ENDPOINTS = frozenset({
+    "api_system_reboot", "api_system_shutdown", "api_settings_network_post", "api_settings_wifi_post",
+    "api_settings_ntp_post", "api_settings_tz_post", "api_tcpdump_start", "api_domain_scan_start",
+})
 
 _tcpdump        = TcpdumpCapture()
 _domain_scanner = DomainScanner()
@@ -64,6 +72,10 @@ def create_app(
     get_ntp_source: Callable = None,
     set_ntp_source: Callable = None,
     ntp_mock_presets: Dict = None,
+    auth: AuthStore = None,
+    tls=None,
+    https_port: int = 0,
+    system_changes: bool = True,
 ) -> Flask:
     app = Flask(__name__)
     BASE_DIR = os.path.dirname(__file__)
@@ -84,6 +96,16 @@ def create_app(
             pass
         if not is_ip_allowed(ip, get_api_allowlist()):
             return Response("Forbidden", status=403, mimetype="text/plain")
+        return None
+
+    # Runs after the IP check above: login, localhost exemption, cross-site protection.
+    web_security.install(app, auth or AuthStore(), tls=tls, https_port=https_port)
+
+    @app.before_request
+    def _no_system_changes_in_mock_mode():
+        # A test run on a developer machine must not reboot or reconfigure that machine.
+        if not system_changes and request.method == "POST" and request.endpoint in SYSTEM_ENDPOINTS:
+            return jsonify({"ok": False, "message": "Mock-Modus: Das System wird nicht verändert."}), 409
         return None
 
     @app.get("/font/<path:filename>")
@@ -157,7 +179,9 @@ def create_app(
     def api_settings_network_post() -> Response:
         body = request.get_json(silent=True) or {}
         iface = str(body.get("iface", "eth0"))
-        method = str(body.get("method", "dhcp"))
+        method = str(body.get("method", ""))
+        if not _IFACE_RE.match(iface) or method not in ("dhcp", "static"):
+            return jsonify({"ok": False, "message": "Ungültiger Modus oder Interface-Name."}), 400
         if method == "dhcp":
             ok, msg = apply_dhcp(iface)
         else:
@@ -177,7 +201,9 @@ def create_app(
     @app.post("/api/settings/wifi")
     def api_settings_wifi_post() -> Response:
         body = request.get_json(silent=True) or {}
-        enabled = bool(body.get("enabled", False))
+        enabled = body.get("enabled")
+        if not isinstance(enabled, bool):
+            return jsonify({"ok": False, "message": "enabled muss true oder false sein."}), 400
         ok, msg = set_wifi(enabled)
         return jsonify({"ok": ok, "message": msg})
 
@@ -225,7 +251,7 @@ def create_app(
     @app.post("/api/settings/api-access")
     def api_access_post() -> Response:
         body = request.get_json(silent=True) or {}
-        entries = body.get("entries", [])
+        entries = body.get("entries")
         if not isinstance(entries, list):
             return jsonify({"ok": False, "message": "entries muss eine Liste sein."}), 400
         ok, msg = set_api_allowlist([str(e) for e in entries])
@@ -471,6 +497,8 @@ def create_app(
     def api_tcpdump_start() -> Response:
         body = request.get_json(silent=True) or {}
         iface = str(body.get("iface", "eth0")).strip() or "eth0"
+        if not _IFACE_RE.match(iface):
+            return jsonify({"ok": False, "message": "Ungültiger Interface-Name."}), 400
         ok, msg = _tcpdump.start(iface=iface)
         return jsonify({"ok": ok, "message": msg})
 
@@ -512,6 +540,8 @@ def create_app(
             duration_s = int(body.get("duration_s", 10))
         except (TypeError, ValueError):
             duration_s = 10
+        if not _IFACE_RE.match(iface):
+            return jsonify({"ok": False, "message": "Ungültiger Interface-Name."}), 400
         ok, msg = _domain_scanner.start(iface=iface, duration_s=duration_s)
         return jsonify({"ok": ok, "message": msg})
 
@@ -536,8 +566,8 @@ def create_app(
             return jsonify({"ok": False, "message": "Domain switching not available."}), 400
         body = request.get_json(silent=True) or {}
         try:
-            domain = int(body.get("domain", 0))
-        except (TypeError, ValueError):
+            domain = int(body["domain"])
+        except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "message": "Ungültige Domain-Nummer."}), 400
         if not (0 <= domain <= 127):
             return jsonify({"ok": False, "message": "Domain muss zwischen 0 und 127 liegen."}), 400
