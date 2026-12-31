@@ -30,9 +30,14 @@ error() { echo -e "\e[31m[update]\e[0m  $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || error "Please run as root: sudo bash $0"
 
 # ── 1. git pull ───────────────────────────────────────────────────────────────
-info "Pulling latest code…"
-sudo -u "$APP_USER" git -C "$REPO_DIR" pull --ff-only \
-    || { warn "git pull failed or repo is not owned by ${APP_USER} – trying as current user."; git -C "$REPO_DIR" pull --ff-only; }
+# bash keeps running the old copy of this script after the pull, so start the new one once.
+if [ "${TRM_UPDATE_PULLED:-}" != 1 ]; then
+    info "Pulling latest code…"
+    sudo -u "$APP_USER" git -C "$REPO_DIR" pull --ff-only \
+        || { warn "git pull failed or repo is not owned by ${APP_USER} – trying as current user."; git -C "$REPO_DIR" pull --ff-only; }
+    export TRM_UPDATE_PULLED=1 APP_USER
+    exec bash "${REPO_DIR}/rpi/update.sh" "$@"
+fi
 
 # ── 2. rsync application files ────────────────────────────────────────────────
 info "Syncing files to ${INSTALL_DIR}…"
@@ -127,7 +132,7 @@ fi
 # /etc/linuxptp/ptp4l.conf is generated from the settings stored by the Settings page
 # (ptp_config.py).  update.sh only installs the socket-permission drop-in and migrates
 # old installs; the generated config itself is never overwritten here.
-PTP_IFACE_CUR=$(grep "^PTP_IFACE=" /etc/time-reference-monitor.conf 2>/dev/null | cut -d= -f2 | tr -d '[:space:]')
+PTP_IFACE_CUR=$(grep "^PTP_IFACE=" /etc/time-reference-monitor.conf 2>/dev/null | cut -d= -f2 | tr -d '[:space:]' || true)
 PTP_IFACE_CUR="${PTP_IFACE_CUR:-eth0}"
 PTP4L_RESTART=false
 

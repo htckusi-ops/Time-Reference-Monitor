@@ -46,7 +46,8 @@ def _utc_iso_ms() -> str:
 
 SYSTEM_ENDPOINTS = frozenset({
     "api_system_reboot", "api_system_shutdown", "api_settings_network_post", "api_settings_wifi_post",
-    "api_settings_ntp_post", "api_settings_tz_post", "api_tcpdump_start", "api_domain_scan_start",
+    "api_settings_ntp_post", "api_settings_tz_post", "api_tcpdump_start", "api_tcpdump_stop", "api_domain_scan_start",
+    "api_access_post",
 })
 
 _tcpdump        = TcpdumpCapture()

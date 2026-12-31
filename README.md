@@ -1178,7 +1178,7 @@ sudo -u ptp venv/bin/python3 auth.py local-login-off   # am Gerät wieder ohne A
 
 Eine Sitzung endet nach 30 Minuten ohne Aktivität, spätestens nach 12 Stunden, bei einem Passwortwechsel und beim Neustart des Dienstes. Nach 5 Fehlversuchen ist die Absender-IP 15 Minuten gesperrt.
 
-**Localhost-Ausnahme:** Sie gilt nur, wenn die Verbindung wirklich vom Gerät selbst kommt, die Adresse `localhost`, `127.0.0.1` oder `[::1]` lautet und kein Proxy dazwischen liegt. Wer am Gerät eine Tastatur anschliesst oder einen SSH-Tunnel öffnet, gilt als lokal. Hinter einem Reverse Proxy auf demselben Gerät die Ausnahme ausschalten.
+**Localhost-Ausnahme:** Sie gilt nur, wenn die Verbindung wirklich vom Gerät selbst kommt, die Adresse `localhost`, `127.0.0.1` oder `[::1]` lautet. Wer am Gerät eine Tastatur anschliesst oder einen SSH-Tunnel öffnet, gilt als lokal. **Reverse Proxy auf demselben Gerät (z. B. nginx): die Ausnahme vorher ausschalten**, sonst können alle Besucher als lokal gelten.
 
 **Zertifikat:** Beim ersten Start entsteht ein selbst signiertes Zertifikat, der Browser zeigt dafür eine Warnung. Ein eigenes Zertifikat wird unter `Einstellungen > HTTPS-Zertifikat` hochgeladen: Zertifikat mit Kette (Serverzertifikat zuoberst) und privater Schlüssel, beide im PEM-Format, der Schlüssel ohne Passwort. Es wird vor dem Aktivieren geprüft und gilt sofort. Der Schlüssel ist danach nicht mehr abrufbar. Aus einer PFX-Datei:
 
@@ -1219,7 +1219,7 @@ curl -X POST -H 'X-TRM-Request: 1' http://localhost:8088/api/pause
 | POST | `/api/tls/certificate` | `{"certificate":"PEM","key":"PEM"}` | Eigenes Zertifikat prüfen und aktivieren |
 | POST | `/api/tls/self-signed` | — | Selbst signiertes Zertifikat verwenden |
 
-Im Mock-Modus (`--source mock`) werden Netzwerk, NTP, Zeitzone, WLAN, tcpdump und Neustart nicht ausgeführt (HTTP 409).
+Im Mock-Modus (`--source mock`) werden Netzwerk, NTP, Zeitzone, WLAN, API-Zugriff, tcpdump und Neustart nicht ausgeführt (HTTP 409).
 
 ### `GET /api/status` — Haupt-Monitoringendpunkt
 
