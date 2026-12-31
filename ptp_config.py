@@ -150,10 +150,10 @@ def render_conf(cfg: Dict[str, Any], iface: str, hw_timestamping: Optional[bool]
               "# ptp4l steers the PHC only; the system clock stays with chrony.", ""]
     else:
         L += ["time_stamping               software",
-              "# Measure only: the servo may not move the system clock (chrony owns it).",
-              "max_frequency               1",
-              "first_step_threshold        0",
-              "step_threshold              0", ""]
+              "# Measure only: ptp4l reports the offset but never writes to the system clock.",
+              "# (max_frequency would not be enough: every write replaces chrony's frequency",
+              "# correction, the clock then drifts.) The port stays UNCALIBRATED, that is expected.",
+              "free_running                1", ""]
     if unicast:
         L += [f"unicast_req_duration        {cfg['unicast_req_duration']}", "",
               "[unicast_master_table]", "table_id                    1",

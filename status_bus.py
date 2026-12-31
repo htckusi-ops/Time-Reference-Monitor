@@ -216,7 +216,7 @@ class StatusBus:
 
             # ── port state change ─────────────────────────────────────────────
             if ptp.port_state and self._last_port_state and ptp.port_state != self._last_port_state:
-                sev = "INFO" if ptp.port_state in ("SLAVE", "MASTER") else "WARN"
+                sev = "INFO" if ptp.port_state in ("SLAVE", "UNCALIBRATED", "MASTER") else "WARN"
                 self._append_event_locked(Event(ts_utc=utc_iso_ms(), severity=sev, type="PTP_PORT_STATE_CHANGED",
                                               message=f"PTP port state: {self._last_port_state} -> {ptp.port_state}",
                                               suppressed=self._should_suppress_for_state(sev)))

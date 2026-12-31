@@ -329,7 +329,7 @@ Verfügbare Fault-Typen: **Dropout** (PTP-Signal fällt weg), **GM-Flap** (Grand
 
 **Unicast:** Der Grandmaster muss Unicast-Negotiation annehmen (linuxptp: `unicast_listen 1`). Der Monitor wählt den Master erst, wenn Announce-Pakete ankommen; danach fordert er Sync und Delay-Resp an. Mit Multicast-Announce-Intervall 2 s wurde der Master im Test nicht gewählt, mit 1 s (`log_announce_interval 0`) und Timeout 10 funktionierte es.
 
-**Monitor-Modus:** Der Monitor misst nur. Mit Software-Timestamping begrenzt `max_frequency 1` den Servo auf 1 ppb und `step_threshold`/`first_step_threshold 0` verbieten Zeitsprünge; die Systemuhr bleibt bei chrony. Der Port steht dabei auf `UNCALIBRATED` (der Servo konvergiert nicht), Offset und Pfadverzögerung werden trotzdem gemessen und angezeigt. Mit Hardware-Timestamping stellt `ptp4l` nur die PHC. Die Priorität 255 verhindert, dass der Monitor selbst Master wird (Meldung «master state recommended in slave only mode»).
+**Monitor-Modus:** Der Monitor misst nur. Mit Software-Timestamping läuft `ptp4l` mit `free_running 1`: Es berechnet Offset und Laufzeit, schreibt aber nie in die Systemuhr, die allein chrony führt. Der Port bleibt dabei im Zustand UNCALIBRATED, das ist richtig so. Mit Hardware-Timestamping führt `ptp4l` nur die Uhr der Netzwerkkarte. Die Priorität 255 verhindert, dass der Monitor selbst Master wird (Meldung «master state recommended in slave only mode»).
 
 **Wichtig – Bedingungen für den Lock:**
 - `domainNumber` muss zur Domain des Grandmasters passen, sonst ignoriert `ptp4l` alle Pakete (der Domain-Scan zeigt die vorhandenen Domains).
@@ -893,7 +893,7 @@ Das Script führt folgende Schritte aus (kein vollständiges Re-Setup nötig):
 4. `alsaltc` neu kompilieren — **nur wenn der C-Source neuer als das installierte Binary ist**
 5. Systemd-Service-Dateien aktualisieren + `daemon-reload` (Kiosk-Restart nur bei Änderung)
 6. ptp4l Drop-Ins aktualisieren (`uds-permissions.conf`, `time-reference-monitor.conf`)
-7. ptp4l: alte Drop-ins von `ptp4l.service` entfernen, Socket-Drop-in für `ptp4l@.service` installieren, `ptp4l.conf` aus den gespeicherten PTP-Einstellungen erzeugen (nur bei Erstinstallation oder altem `free_running`-Stand); sudoers ergänzen
+7. ptp4l: alte Drop-ins von `ptp4l.service` entfernen, Socket-Drop-in für `ptp4l@.service` installieren, `ptp4l.conf` aus den gespeicherten PTP-Einstellungen erzeugen (nur bei Erstinstallation oder altem `max_frequency`-Stand); sudoers ergänzen
 8. `/etc/chrony/chrony.conf` aktualisieren — NTP-only; Backup nach `.bak`; anschliessend Custom-NTP-Server aus Persistenz-Datei wiederherstellen (alle pool/server-Einträge werden ersetzt); chrony neu starten
 9. ALSA-Konfiguration aktualisieren (Backup nach `/etc/asound.conf.bak`)
 10. `/etc/X11/Xwrapper.config` aktualisieren (idempotent — nur bei Abweichung)

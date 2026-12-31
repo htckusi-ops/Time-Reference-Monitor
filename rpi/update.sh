@@ -148,7 +148,7 @@ if ! diff -q "$src" "$dst" &>/dev/null 2>&1; then
 fi
 
 if [ ! -f /var/lib/time-reference-monitor/ptp_config.json ] \
-   || grep -q "^free_running" /etc/linuxptp/ptp4l.conf 2>/dev/null; then
+   || grep -q "^max_frequency" /etc/linuxptp/ptp4l.conf 2>/dev/null; then
     [ -f /etc/linuxptp/ptp4l.conf ] && cp /etc/linuxptp/ptp4l.conf /etc/linuxptp/ptp4l.conf.bak
     python3 "${REPO_DIR}/ptp_config.py" render --iface "$PTP_IFACE_CUR" > /etc/linuxptp/ptp4l.conf
     PTP4L_RESTART=true
